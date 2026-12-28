@@ -5,7 +5,7 @@
 // Reads one `jobtrack-fabric-worker-request.v1` document on stdin, executes
 // ONE agent turn through the byte-pinned Mission Pipeline engine, and writes
 // one result document on stdout. Unlike the reply-draft runner, this process
-// EXISTS to spawn an agent with tools: the turn it runs is a headless claude
+// EXISTS to spawn an agent with tools: the turn it runs is a headless Codex
 // session that drives the drill store's CLI and the loopback site per its
 // brief. What this process itself holds is only the harness:
 //
@@ -23,7 +23,7 @@
 //
 // Test seam: JOBTRACK_FABRIC_WORKER_EXECUTOR_MODULE names a CommonJS module
 // exporting createExecutor(request) — tests substitute a deterministic
-// executor; production leaves it unset and gets the claude turn.
+// executor; production leaves it unset and requires an explicit Codex request.
 
 const { runFabricWorkerRequest, FabricWorkerError } = require('../lib/fabric-worker-runner/pipeline');
 

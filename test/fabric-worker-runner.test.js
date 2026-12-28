@@ -35,6 +35,7 @@ function request(id, extra = {}) {
   return {
     schemaVersion: 'jobtrack-fabric-worker-request.v1',
     requestId: id,
+    harness: 'codex',
     node: 'opportunity.triage',
     subjectKind: 'opportunity',
     subjectId: 1,
@@ -42,6 +43,33 @@ function request(id, extra = {}) {
     ...extra
   };
 }
+
+test('legacy worker requests can replay evidence but cannot admit or resume work', async (t) => {
+  freshHome(t);
+  const mp = await v2.loadEngine();
+  for (const harness of [undefined, null, 'claude']) {
+    const input = request('legacy-0001', { harness });
+    if (harness === undefined) delete input.harness;
+    const seedArtifact = mp.createArtifactEnvelope(v2.REQUEST_CONTRACT, input);
+    const store = {
+      async publishGraph() {},
+      async readUnit() { return undefined; },
+      async readJourney() { return []; },
+      async listDeadLetters() { return []; }
+    };
+    const run = () => v2.runFabricWorkerRequest(input, { store, executor: { execute: assert.fail } });
+    await assert.rejects(run, { code: 'INVALID_REQUEST' });
+    store.readUnit = async () => ({ seedArtifact });
+    await assert.rejects(run, { code: 'INVALID_REQUEST' });
+    store.readJourney = async () => [{ kind: 'turn_settled', nodeId: v2.NODE_ID, outcome: 'completed', outputArtifact: {} }];
+    store.getArtifact = async () => ({ payload: { report: 'original report' } });
+    const result = await run();
+    assert.equal(result.evidence.replayed, true);
+    assert.equal(result.report, 'original report');
+    input.brief += ' altered';
+    await assert.rejects(run, { code: 'REQUEST_ID_REUSED' });
+  }
+});
 
 const completedResult = (report) => ({
   schemaVersion: 'agent-step-result.v1',

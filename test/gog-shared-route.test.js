@@ -53,24 +53,18 @@ test('native environment fixes backend/service and preserves no-send fence', () 
   assert.deepEqual(sanitizedGogEnvironment({GOG_KEYRING_SERVICE_NAME:'other',GOG_KEYRING_BACKEND:'auto',GOG_GMAIL_NO_SEND:'1'}),
     {GOG_GMAIL_NO_SEND:'1',GOG_KEYRING_BACKEND:'keychain',GOG_KEYRING_SERVICE_NAME:'gogcli'});
 });
-test('both actual model executor paths opt into the same route without a daemon PATH dependency', () => {
+test('Codex and its shell opt into the same route without a daemon PATH dependency', () => {
   const route = path.resolve(__dirname, '../tools/gog/umich-bin');
   const env = gogWorkerEnvironment({PATH:'/opt/homebrew/bin:/usr/bin',GOG_HOME:'/unsafe',JOBTRACK_HOME:'/fixture'});
   assert.equal(env.PATH,`${route}:/opt/homebrew/bin:/usr/bin`);
   assert.equal(gogWorkerEnvironment(env).PATH,env.PATH);
   assert.equal(env.JOBTRACK_HOME,'/fixture'); assert.equal(env.GOG_HOME,undefined);
-  for (const executor of ['claude','codex']) {
-    const source = fs.readFileSync(path.join(__dirname,`../lib/fabric-worker-runner/${executor}-executor.js`),'utf8');
-    if (executor === 'codex') {
-      assert.match(source,/const environment = gogWorkerEnvironment\(\)/);
-      assert.match(source,/workerPath: environment\.PATH/);
-      assert.match(source,/env: environment/);
-      assert.match(source,/shell_environment_policy\.set\.PATH=/);
-    } else {
-      assert.match(source,/env: gogWorkerEnvironment\(\)/);
-    }
-    assert.doesNotMatch(source,/env: process\.env/);
-  }
+  const source = fs.readFileSync(path.join(__dirname,'../lib/fabric-worker-runner/codex-executor.js'),'utf8');
+  assert.match(source,/const environment = gogWorkerEnvironment\(\)/);
+  assert.match(source,/workerPath: environment\.PATH/);
+  assert.match(source,/env: environment/);
+  assert.match(source,/shell_environment_policy\.set\.PATH=/);
+  assert.doesNotMatch(source,/env: process\.env/);
 });
 
 test('main deployment covers legacy exec and native Codex shell without global routing', () => {

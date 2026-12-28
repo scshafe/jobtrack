@@ -91,7 +91,7 @@ sequenceDiagram
     participant P as lib/fabric-worker-runner/pipeline.js
     participant S as SqliteUnitStore (pipeline-evidence.db)
     participant E as mission-pipeline 1.0.0 (vendored, byte-pinned)
-    participant A as agent port (claude -p … --output-format json)
+    participant A as agent port (codex exec --json)
 
     D->>R: request.v1 on stdin (requestId, node, brief, model, deadlineMs)
     R->>P: runFabricWorkerRequest(request)
@@ -113,23 +113,20 @@ sequenceDiagram
     R-->>D: result.v1 on stdout; exit 0|4|5|6
 ```
 
-### 4.1 Harness selection (2026-09-01)
+### 4.1 Harness selection
 
-The agent node's executor is chosen by the request's optional `harness`
-field — `claude` (the original, `lib/fabric-worker-runner/claude-executor.js`,
-a headless `claude -p` session) or `codex`
-(`lib/fabric-worker-runner/codex-executor.js`, a headless `codex exec --json`
-session authenticated by the operator's ChatGPT OAuth login: no API key, no
-metered spend). Both speak the frozen `agent-step-{request,result}.v1` seam,
-so the engine port, the graph, the evidence tables, and the replay rules are
-byte-identical across harnesses; only the spawn differs. The codex executor
+The dispatcher writes `harness: "codex"` for new work. Raw requests with
+the retired harness, a null harness or no harness can only retrieve committed
+evidence for the original seed. An unfinished request is never reassigned.
+The executor (`lib/fabric-worker-runner/codex-executor.js`) runs a headless
+`codex exec --json` session authenticated by the worker's ChatGPT OAuth login.
+It speaks the frozen `agent-step-{request,result}.v1` seam. The executor
 reads the JSONL event stream (`thread.started` → `agentSessionId`,
 `item.completed agent_message` → the report, `turn.completed.usage` → a
 provider-reported receipt with cost observed-null/charged-0 because a
 subscription login reports none, `error` → `agent_error`), passes the brief on
 stdin rather than argv, and runs with
-`--dangerously-bypass-approvals-and-sandbox` for the same reason the claude
-spawn skips permissions: the brief drives the JobTrack CLI outside the scratch
+`--dangerously-bypass-approvals-and-sandbox`: the brief drives the JobTrack CLI outside the scratch
 cwd and reaches the loopback site, which the workspace sandbox forbids. A
 request that reuses a `requestId` with a different harness is a different seed
 and is refused as `REQUEST_ID_REUSED`, by design. Tests:

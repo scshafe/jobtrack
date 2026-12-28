@@ -19,8 +19,8 @@ JobTrack has **no chat layer and no write server**. It is three things:
 
 - **A store** — a SQLite DB + an attachments directory on a host path (`JOBTRACK_HOME`).
 - **A skill** — `skill/SKILL.md` + a `jobtrack` CLI that operates the store directly.
-  This is how you update it: you talk to an agent (a Claude Code session, etc.), it loads
-  the skill, and uses the CLI to **search / parse / add / edit** your applications and
+  This is how you update it: you talk to an agent that loads
+  the skill and uses the CLI to **search / parse / add / edit** your applications and
   private profile material.
 - **A read-only web UI** — applications, normalized openings/posting occurrences, the
   opportunity inbox, interview preparation, the permission-aware story library, and the
