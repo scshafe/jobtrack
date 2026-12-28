@@ -7,13 +7,22 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 const {
-  MAX_DISPATCHES_PER_ITEM, acquireLock, buildWorkerRequest, exitCodeFor, itemKey, readBudgets, runDispatchPass, summarizeWorkerResult, DEFAULT_MODELS } = require('../lib/fabric-dispatch');
+  MAX_DISPATCHES_PER_ITEM, acquireLock, buildWorkerRequest, exitCodeFor, itemKey, readBudgets, runDispatchCommand, runDispatchPass, summarizeWorkerResult } = require('../lib/fabric-dispatch');
 
 function tempDir(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fabric-dispatch-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
+
+test('retired harness is refused before budget reset, tick or request construction', async (t) => {
+  const home = tempDir(t);
+  const harness = 'claude';
+  await assert.rejects(runDispatchCommand({ home, flags: { harness, resetBudgets: true } }), { code: 'INVALID_ARGUMENT' });
+  assert.deepEqual(fs.readdirSync(home), []);
+  await assert.rejects(runDispatchPass({ harness, jt: assert.fail }), { code: 'INVALID_ARGUMENT' });
+  assert.throws(() => buildWorkerRequest({ harness, item: {} }), { code: 'INVALID_ARGUMENT' });
+});
 
 /** A fake store: the dispatchable list shrinks as workers "complete" items. */
 function fakeStore(items) {
@@ -53,14 +62,13 @@ test('a pass staffs eligible agent items in FIFO order through the runner, ticks
     return { status: 0, stdout: `${JSON.stringify({ schemaVersion: 'jobtrack-fabric-worker-result.v1', status: 'completed' })}\n`, stderr: '' };
   };
   const budgetsFile = path.join(passDir, 'budgets.json');
-  const pass = await runDispatchPass({ storeHome: '/store', passDir, passKey: 'dispatch-1', jt: store.jt, runWorker, shimDir: '/shim', budgetsFile, log: () => {}, now: Date.now, harness: 'codex' });
+  const pass = await runDispatchPass({ storeHome: '/store', passDir, passKey: 'dispatch-1', jt: store.jt, runWorker, shimDir: '/shim', budgetsFile, log: () => {}, now: Date.now });
   assert.equal(pass.outcome, 'waiting', 'the apply item stays dispatchable but unstaffed: someone must act');
   assert.deepEqual(pass.workers.map((worker) => [worker.node, worker.subjectId, worker.status, worker.attempt]), [['opportunity.triage', 1, 'completed', 1], ['opportunity.triage', 2, 'completed', 1]]);
   assert.equal(requests[0].request.schemaVersion, 'jobtrack-fabric-worker-request.v1');
   assert.equal(requests[0].request.requestId, 'fw:dispatch-1:01-opportunity.triage');
   assert.equal(requests[0].request.harness, 'codex');
   assert.equal(requests[0].request.model, 'gpt-6-astra', 'quality over speed: the codex harness defaults to its most capable model');
-  assert.equal(DEFAULT_MODELS.claude, 'claude-fable-5-1', 'quality over speed: the claude harness defaults to the most capable model');
   assert.equal(requests[0].request.deadlineMs, 20 * 60_000);
   assert.match(requests[0].request.brief, /You are the TRIAGE worker for one discovered opportunity \(id 1\)/u);
   assert.equal(requests[0].shimDir, '/shim');
@@ -136,7 +144,7 @@ test('the lock reclaims dead holders and refuses live ones; requests and results
   const reclaimed = acquireLock(dir, 60, { pid: 6161, isAlive: () => false });
   assert.equal(typeof reclaimed, 'function', 'a dead holder is reclaimed at once');
   reclaimed();
-  const request = buildWorkerRequest({ passKey: 'k', name: '01-x', item: { node: 'opportunity.triage', subjectKind: 'opportunity', subjectId: 1 }, brief: 'b'.repeat(50), harness: 'claude', model: 'claude-sonnet-5', workerMinutes: 5 });
+  const request = buildWorkerRequest({ passKey: 'k', name: '01-x', item: { node: 'opportunity.triage', subjectKind: 'opportunity', subjectId: 1 }, brief: 'b'.repeat(50), harness: 'codex', model: 'gpt-6-astra', workerMinutes: 5 });
   assert.equal(request.requestId, 'fw:k:01-x');
   assert.equal(request.deadlineMs, 300_000);
   assert.deepEqual(summarizeWorkerResult({ status: 5, stdout: 'noise\n{"status":"timed_out","failure":{"kind":"deadline","detail":"x"}}\n', stderr: '' }), { exitCode: 5, signal: null, engineStatus: 'timed_out', failure: { kind: 'deadline', detail: 'x' } });

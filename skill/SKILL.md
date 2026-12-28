@@ -130,6 +130,15 @@ The CLI runs on the host and writes directly to `JOBTRACK_HOME`. The Express web
 - Docker mounts the store read-only, and `docker-compose.yml` binds the published web port to `127.0.0.1`; reach it remotely through `tailscale serve` rather than `0.0.0.0`.
 - Treat `jobtrack-application-assistance-v1` as the architectural boundary: `jobtrack-skill-cli` writes `jobtrack-store` and `attachments-dir` through `cli-writes-store` and `cli-writes-attachments`; `jobtrack-store` contains `profile-corpus` through `store-contains-profile`; `draft-cover-letter` reads the profile through `profile-ground-letter`, and `build-package` persists the human-final package through `letter-builds-package` without submitting to job sites.
 
+## Fabric dispatch
+
+`jobtrack fabric dispatch --dry-run --json` previews staffing. A live pass
+(`jobtrack fabric dispatch --max-workers 3 --json`) ticks the store, staffs
+eligible work and records dispatch evidence. Leave live passes to the deployed
+worker. The dispatcher writes `harness: "codex"` by default; `--harness codex`
+is the only supported selection. Raw requests without that explicit selection
+can only retrieve a previously committed result.
+
 ## Search Applications
 
 ```bash

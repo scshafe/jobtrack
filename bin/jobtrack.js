@@ -4749,7 +4749,7 @@ Usage:
   jobtrack application-submission state --application-id ID [--json]
   jobtrack fabric next [--application-id ID | --opportunity-id ID] [--parked] [--json]
   jobtrack fabric tick [--application-id ID | --opportunity-id ID] [--json]
-  jobtrack fabric dispatch [--max-workers N] [--worker-minutes N] [--max-minutes N] [--harness codex|claude] [--model ID] [--nodes CSV] [--dry-run] [--reset-budgets] [--notify] [--json]   # one production pass: tick, staff agent work, tick
+  jobtrack fabric dispatch [--max-workers N] [--worker-minutes N] [--max-minutes N] [--harness codex] [--model ID] [--nodes CSV] [--dry-run] [--reset-budgets] [--notify] [--json]   # one production pass: tick, staff agent work, tick
   jobtrack fabric notify [--json]   # push what newly waits on a person to JOBTRACK_NTFY_TOPIC (JOBTRACK_NTFY_BASE_URL optional)
   jobtrack fabric gates [--json]
   jobtrack fabric gates set --gate-id ID --mode human|policy|withhold|agent|manual --set-by ACTOR --set-authorship human|agent --expected-current-revision-id ID|none [--rules-json JSON] [--constraints-json JSON] [--notify-json JSON] [--note TEXT] [--json]
